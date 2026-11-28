@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Exceptions\IntegrationException;
 use App\Http\Controllers\Controller;
+use App\Mail\CarteirinhaMail;
 use App\Models\Carteirinha;
 use App\Services\CarteirinhaService;
 use App\Services\Integrations\EvolutionApiService;
@@ -13,6 +14,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
@@ -158,6 +160,44 @@ class CarteirinhaController extends Controller
         }
 
         return back()->with('sucesso', ($cartoes->count() > 1 ? "{$cartoes->count()} carteirinhas enviadas" : 'Carteirinha enviada')." pelo WhatsApp para +{$numero}.");
+    }
+
+    /** Envia a carteirinha (ou a da família) como PDF anexo por e-mail. */
+    public function enviarEmail(Request $request, Carteirinha $carteirinha, CarteirinhaPdfExport $export): RedirectResponse
+    {
+        $this->authorize('view', $carteirinha);
+
+        $dados = $request->validate([
+            'email' => ['required', 'email:rfc', 'max:255'],
+            'familia' => ['sometimes', 'boolean'],
+        ], [
+            'email.required' => 'Informe o e-mail.',
+            'email.email' => 'E-mail inválido.',
+        ]);
+
+        $cartoes = $this->cartoesParaEnvio($carteirinha, $request->boolean('familia'));
+        $titular = $carteirinha->titular();
+        $nome = (string) ($titular?->nome ?? 'cliente');
+        $empresa = $titular instanceof \App\Models\Dependente ? $titular->cliente?->empresa : $titular?->empresa;
+        $arquivo = ($cartoes->count() > 1 ? 'Carteirinhas - ' : 'Carteirinha - ').Str::of($nome)->ascii()->replaceMatches('/[^A-Za-z0-9 ]/', '')->squish().'.pdf';
+
+        try {
+            Mail::to($dados['email'])->send(new CarteirinhaMail(
+                ucfirst(mb_strtolower((string) strtok($nome, ' '))),
+                $cartoes->count(),
+                $empresa,
+                $export->gerar($cartoes)->output(),
+                $arquivo,
+            ));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->with('erro', "Não foi possível enviar o e-mail para {$dados['email']}: {$e->getMessage()}");
+        }
+
+        $aviso = config('mail.default') === 'log' ? ' (atenção: o e-mail está em modo "log" — configure o SMTP no .env para enviar de verdade)' : '';
+
+        return back()->with('sucesso', ($cartoes->count() > 1 ? "{$cartoes->count()} carteirinhas enviadas" : 'Carteirinha enviada')." por e-mail para {$dados['email']}.{$aviso}");
     }
 
     /** Instância de WhatsApp da empresa do usuário (cai no .env se ela não tiver a própria). */

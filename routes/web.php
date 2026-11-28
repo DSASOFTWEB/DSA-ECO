@@ -290,6 +290,7 @@ Route::middleware('auth')->group(function () {
     Route::get('carteirinhas/{carteirinha}/imprimir', [CarteirinhaController::class, 'imprimir'])->name('carteirinhas.imprimir');
     Route::post('carteirinhas/{carteirinha}/bloquear', [CarteirinhaController::class, 'bloquear'])->name('carteirinhas.bloquear');
     Route::post('carteirinhas/{carteirinha}/whatsapp', [CarteirinhaController::class, 'enviarWhatsapp'])->name('carteirinhas.whatsapp');
+    Route::post('carteirinhas/{carteirinha}/email', [CarteirinhaController::class, 'enviarEmail'])->name('carteirinhas.email');
     Route::post('carteirinhas/{carteirinha}/desbloquear', [CarteirinhaController::class, 'desbloquear'])->name('carteirinhas.desbloquear');
 
     Route::get('acessos', [AcessoController::class, 'index'])->name('acessos.index');

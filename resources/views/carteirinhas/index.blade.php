@@ -56,7 +56,7 @@
                 </thead>
                 <tbody class="divide-y divide-slate-50">
                     @forelse ($carteirinhas as $carteirinha)
-                        <tr class="transition hover:bg-gray-50 dark:hover:bg-white/[0.02]" x-data="{ whatsapp: false }">
+                        <tr class="transition hover:bg-gray-50 dark:hover:bg-white/[0.02]" x-data="{ whatsapp: false, email: false }">
                             <td class="px-4 py-3"><input type="checkbox" value="{{ $carteirinha->id }}" x-model.number="selecionadas" class="rounded border-gray-300"></td>
                             <td class="px-4 py-3 font-mono text-xs text-slate-500">{{ $carteirinha->codigo }}</td>
                             <td @class(['px-4 py-3', 'pl-10' => request('busca') && $carteirinha->dependente])>
@@ -89,9 +89,11 @@
                                     <a href="{{ route('carteirinhas.imprimir-lote', ['ids' => $familia->implode(',')]) }}" target="_blank" class="mr-3 font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Imprimir família ({{ $familia->count() }})</a>
                                 @endif
                                 <a href="{{ route('carteirinhas.imprimir', $carteirinha) }}" target="_blank" class="mr-3 text-slate-500 hover:underline">Imprimir</a>
-                                <button type="button" @click="whatsapp = ! whatsapp" class="mr-3 font-semibold text-emerald-700 hover:underline dark:text-emerald-400">WhatsApp</button>
+                                <button type="button" @click="whatsapp = ! whatsapp; email = false" class="mr-3 font-semibold text-emerald-700 hover:underline dark:text-emerald-400">WhatsApp</button>
+                                <button type="button" @click="email = ! email; whatsapp = false" class="mr-3 font-semibold text-sky-700 hover:underline dark:text-sky-400">E-mail</button>
                                 <a href="{{ route('carteirinhas.show', $carteirinha) }}" class="text-sky-700 hover:underline">Ver</a>
                                 <div x-show="whatsapp" x-cloak class="mt-2 whitespace-normal">@include('carteirinhas._whatsapp', ['carteirinha' => $carteirinha])</div>
+                                <div x-show="email" x-cloak class="mt-2 whitespace-normal">@include('carteirinhas._email', ['carteirinha' => $carteirinha])</div>
                             </td>
                         </tr>
                     @empty

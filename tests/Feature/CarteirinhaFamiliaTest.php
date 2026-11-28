@@ -141,6 +141,36 @@ class CarteirinhaFamiliaTest extends TestCase
         $this->post(route('carteirinhas.whatsapp', $cTitular), ['telefone' => '1234'])->assertSessionHas('erro');
     }
 
+    public function test_envia_carteirinha_por_email_com_pdf_anexo(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        [$titular, $cTitular, $cFilha] = $this->familia('JOAO BATISTA FERREIRA', '529.982.247-25');
+        $titular->update(['email' => 'joao@exemplo.com.br']);
+
+        $this->get(route('carteirinhas.show', $cTitular))->assertOk()
+            ->assertSee('Enviar por e-mail')
+            ->assertSee('joao@exemplo.com.br');
+        $this->get(route('carteirinhas.index'))->assertOk()->assertSee(route('carteirinhas.email', $cTitular));
+
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+
+        $this->post(route('carteirinhas.email', $cFilha), ['email' => 'mae@exemplo.com.br'])
+            ->assertSessionHas('sucesso', fn ($m) => str_contains($m, 'Carteirinha enviada por e-mail para mae@exemplo.com.br'));
+        $this->post(route('carteirinhas.email', $cTitular), ['email' => 'joao@exemplo.com.br', 'familia' => 1])
+            ->assertSessionHas('sucesso', fn ($m) => str_contains($m, '3 carteirinhas'));
+
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\CarteirinhaMail::class, 2);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\CarteirinhaMail::class, function ($mail) {
+            return $mail->hasTo('joao@exemplo.com.br')
+                && $mail->quantidade === 3
+                && $mail->arquivo === 'Carteirinhas - JOAO BATISTA FERREIRA.pdf'
+                && str_starts_with($mail->pdf, '%PDF')
+                && count($mail->attachments()) === 1;
+        });
+
+        $this->post(route('carteirinhas.email', $cTitular), ['email' => 'nao-e-email'])->assertSessionHasErrors('email');
+    }
+
     /** @return array{0: Cliente, 1: Carteirinha, 2: Carteirinha, 3: Carteirinha} */
     protected function familia(string $nome, string $cpf): array
     {

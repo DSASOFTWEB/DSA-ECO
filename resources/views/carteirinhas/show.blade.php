@@ -23,6 +23,17 @@
                 </div>
             </div>
 
+            {{-- Enviar por e-mail --}}
+            <div x-data="{ aberto: false }" class="mt-3">
+                <button type="button" @click="aberto = ! aberto" class="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700">
+                    <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-11Zm0 .5 9 6 9-6"/></svg>
+                    Enviar por e-mail
+                </button>
+                <div x-show="aberto" x-cloak class="mt-3">
+                    @include('carteirinhas._email', ['carteirinha' => $carteirinha])
+                </div>
+            </div>
+
             <div class="mt-4 flex justify-center gap-2">
                 @if ($carteirinha->estaAtiva())
                     @can('bloquear', $carteirinha)

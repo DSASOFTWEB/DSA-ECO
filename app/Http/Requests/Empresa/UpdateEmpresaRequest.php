@@ -49,6 +49,14 @@ class UpdateEmpresaRequest extends FormRequest
             'evolution_instance' => ['nullable', 'string', 'max:100'],
             'evolution_cobranca_automatica' => ['nullable', 'boolean'],
 
+            // SMTP próprio (e-mail da carteirinha, fechamento fiscal). Senha em branco mantém a salva.
+            'smtp_host' => ['nullable', 'string', 'max:255'],
+            'smtp_port' => ['nullable', 'integer', 'min:1', 'max:65535'],
+            'smtp_username' => ['nullable', 'string', 'max:255'],
+            'smtp_password' => ['nullable', 'string', 'max:255'],
+            'smtp_from_address' => ['nullable', 'required_with:smtp_host', 'email:rfc', 'max:255'],
+            'smtp_from_name' => ['nullable', 'string', 'max:255'],
+
             // Gateway Pix do PDV — mesma regra: segredo/arquivo em branco mantém o salvo.
             'gateway_pix_provedor' => ['required', Rule::in(array_keys(Empresa::provedoresGatewayPix()))],
             'itau_client_id' => ['nullable', 'string', 'max:120'],
@@ -197,6 +205,7 @@ class UpdateEmpresaRequest extends FormRequest
     {
         return [
             'numero_serie_nfce.not_in' => 'Esta série de NFC-e já está em uso por um terminal (Cadastros > Terminais).',
+            'smtp_from_address.required_with' => 'Informe o e-mail remetente (normalmente o mesmo do usuário SMTP).',
         ];
     }
 }

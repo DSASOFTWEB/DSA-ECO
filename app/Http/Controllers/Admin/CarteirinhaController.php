@@ -14,7 +14,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Mail;
+use App\Support\EmailEmpresa;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
@@ -182,7 +182,7 @@ class CarteirinhaController extends Controller
         $arquivo = ($cartoes->count() > 1 ? 'Carteirinhas - ' : 'Carteirinha - ').Str::of($nome)->ascii()->replaceMatches('/[^A-Za-z0-9 ]/', '')->squish().'.pdf';
 
         try {
-            Mail::to($dados['email'])->send(new CarteirinhaMail(
+            EmailEmpresa::mailer($empresa)->to($dados['email'])->send(new CarteirinhaMail(
                 ucfirst(mb_strtolower((string) strtok($nome, ' '))),
                 $cartoes->count(),
                 $empresa,
@@ -195,7 +195,7 @@ class CarteirinhaController extends Controller
             return back()->with('erro', "Não foi possível enviar o e-mail para {$dados['email']}: {$e->getMessage()}");
         }
 
-        $aviso = config('mail.default') === 'log' ? ' (atenção: o e-mail está em modo "log" — configure o SMTP no .env para enviar de verdade)' : '';
+        $aviso = EmailEmpresa::emModoLog($empresa) ? ' (atenção: nenhum SMTP configurado — o e-mail só foi registrado no log. Configure em Minha Empresa → Gerencial → E-mail)' : '';
 
         return back()->with('sucesso', ($cartoes->count() > 1 ? "{$cartoes->count()} carteirinhas enviadas" : 'Carteirinha enviada')." por e-mail para {$dados['email']}.{$aviso}");
     }

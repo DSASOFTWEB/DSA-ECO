@@ -28,6 +28,7 @@ class EmpresaService
         $camposIntegracao = [
             'mercadopago_access_token', 'mercadopago_public_key', 'mercadopago_webhook_secret',
             'evolution_base_url', 'evolution_api_key', 'evolution_instance', 'evolution_cobranca_automatica',
+            'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_from_address', 'smtp_from_name',
             'impressao_modo', 'impressao_colunas', 'impressao_agente_url', 'impressao_auto_imprimir',
             'gateway_pix_provedor', 'gateway_pix_expiracao_minutos', 'itau_client_id', 'itau_client_secret',
             'itau_chave_pix', 'itau_tipo_chave', 'itau_certificado', 'itau_chave_privada',
@@ -125,6 +126,22 @@ class EmpresaService
         // também), por isso fora do mesclarSemApagar.
         if (array_key_exists('evolution_cobranca_automatica', $integracoes)) {
             $configuracoes['evolution']['cobranca_automatica'] = (bool) $integracoes['evolution_cobranca_automatica'];
+        }
+
+        // SMTP próprio: grava os campos como vieram (apagar o host desliga e
+        // volta pro .env); a senha em branco mantém a salva e vai criptografada.
+        if (array_key_exists('smtp_host', $integracoes)) {
+            $senhaSmtp = $integracoes['smtp_password'] ?? null;
+            $configuracoes['smtp'] = [
+                'host' => trim((string) ($integracoes['smtp_host'] ?? '')),
+                'port' => (int) ($integracoes['smtp_port'] ?? 587) ?: 587,
+                'username' => trim((string) ($integracoes['smtp_username'] ?? '')),
+                'password' => filled($senhaSmtp)
+                    ? Crypt::encryptString((string) $senhaSmtp)
+                    : ($configuracoes['smtp']['password'] ?? ''),
+                'from_address' => trim((string) ($integracoes['smtp_from_address'] ?? '')),
+                'from_name' => trim((string) ($integracoes['smtp_from_name'] ?? '')),
+            ];
         }
 
         // Impressão: campos com default explícito — sempre grava (não usa mesclarSemApagar

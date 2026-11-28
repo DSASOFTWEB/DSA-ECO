@@ -11,6 +11,7 @@ use App\Models\FechamentoFiscal;
 use App\Services\Fiscal\FechamentoFiscalService;
 use App\Services\Fiscal\FiscalXmlStorageService;
 use App\Services\Integrations\EvolutionApiService;
+use App\Support\EmailEmpresa;
 use App\Support\Telefone;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +19,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -119,9 +119,11 @@ class NfceRelatorioController extends Controller
             return back()->with('erro', 'O pacote deste mês ainda não está pronto.');
         }
 
+        $empresa = Empresa::findOrFail($fechamento->empresa_id);
+
         try {
-            Mail::to($dados['email'])->send(new FechamentoFiscalMail(
-                $fechamento, Empresa::findOrFail($fechamento->empresa_id), $this->linkTemporario($fechamento), $dados['mensagem'] ?? null,
+            EmailEmpresa::mailer($empresa)->to($dados['email'])->send(new FechamentoFiscalMail(
+                $fechamento, $empresa, $this->linkTemporario($fechamento), $dados['mensagem'] ?? null,
             ));
         } catch (\Throwable $e) {
             report($e);
@@ -129,7 +131,7 @@ class NfceRelatorioController extends Controller
             return back()->with('erro', 'Não foi possível enviar o e-mail: '.$e->getMessage());
         }
 
-        $aviso = config('mail.default') === 'log' ? ' (atenção: o e-mail está em modo "log" — configure o SMTP no .env para enviar de verdade)' : '';
+        $aviso = EmailEmpresa::emModoLog($empresa) ? ' (atenção: nenhum SMTP configurado — o e-mail só foi registrado no log. Configure em Minha Empresa → Gerencial → E-mail)' : '';
 
         return back()->with('sucesso', "Pacote {$fechamento->rotuloCompetencia()} enviado para {$dados['email']}.{$aviso}");
     }

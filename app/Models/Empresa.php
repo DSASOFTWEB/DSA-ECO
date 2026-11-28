@@ -272,6 +272,41 @@ class Empresa extends Model
         return (bool) Arr::get($this->configuracoes, 'evolution.cobranca_automatica', true);
     }
 
+    /**
+     * SMTP próprio da empresa (Minha Empresa → Gerencial) para os e-mails
+     * do sistema (carteirinha, fechamento fiscal). A senha fica criptografada
+     * com a APP_KEY; aqui ela já volta aberta.
+     *
+     * @return array{host: string, port: int, username: string, password: string, from_address: string, from_name: string}
+     */
+    public function configuracaoSmtp(): array
+    {
+        $senha = (string) Arr::get($this->configuracoes, 'smtp.password', '');
+        if ($senha !== '') {
+            try {
+                $senha = \Illuminate\Support\Facades\Crypt::decryptString($senha);
+            } catch (\Illuminate\Contracts\Encryption\DecryptException) {
+                $senha = '';
+            }
+        }
+
+        return [
+            'host' => (string) Arr::get($this->configuracoes, 'smtp.host', ''),
+            'port' => (int) Arr::get($this->configuracoes, 'smtp.port', 587) ?: 587,
+            'username' => (string) Arr::get($this->configuracoes, 'smtp.username', ''),
+            'password' => $senha,
+            'from_address' => (string) Arr::get($this->configuracoes, 'smtp.from_address', ''),
+            'from_name' => (string) Arr::get($this->configuracoes, 'smtp.from_name', ''),
+        ];
+    }
+
+    public function smtpConfigurado(): bool
+    {
+        $smtp = $this->configuracaoSmtp();
+
+        return $smtp['host'] !== '' && $smtp['from_address'] !== '';
+    }
+
     public function credenciaisEvolution(): array
     {
         return [

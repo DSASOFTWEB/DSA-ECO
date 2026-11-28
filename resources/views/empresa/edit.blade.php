@@ -23,7 +23,8 @@
                 'sicredi_ambiente', 'sicredi_url_homologacao', 'sicredi_certificado', 'sicredi_chave_privada',
             ]],
             'gerencial' => ['rotulo' => 'Gerencial', 'icone' => 'sliders-horizontal', 'campos' => [
-                'evolution_base_url', 'evolution_api_key', 'evolution_instance', 'impressao_modo', 'impressao_colunas',
+                'evolution_base_url', 'evolution_api_key', 'evolution_instance',
+                'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_from_address', 'smtp_from_name', 'impressao_modo', 'impressao_colunas',
                 'impressao_agente_url', 'impressao_auto_imprimir', 'numero_inicial', 'numero_final', 'capacidade',
             ]],
         ];
@@ -198,6 +199,84 @@
                         </li>
                     </template>
                 </ul>
+            </div>
+        </section>
+
+        @php $smtp = $empresa->configuracaoSmtp(); @endphp
+        <section x-show="aba === 'gerencial'" x-cloak class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-white/[0.03] sm:p-7">
+            <h2 class="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-white/90">
+                <x-lucide-mail class="h-4 w-4 text-brand-500" /> E-mail (SMTP)
+            </h2>
+            <p class="mt-1 text-xs text-slate-400">
+                Conta de e-mail usada para enviar a carteirinha e o fechamento fiscal ao contador.
+                Gmail: servidor <code class="rounded bg-gray-100 px-1 dark:bg-gray-800">smtp.gmail.com</code>, porta 587 e uma
+                <strong>senha de app</strong> (Conta Google → Segurança → Verificação em duas etapas → Senhas de app).
+                Apague o servidor para deixar de usar este SMTP.
+            </p>
+            <div class="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 [&_input]:min-h-11 [&_input]:border-gray-300 [&_input]:bg-transparent [&_input]:text-gray-800 [&_input]:outline-none [&_input]:transition [&_input]:focus:border-brand-500 [&_input]:focus:ring-3 [&_input]:focus:ring-brand-500/10 dark:[&_input]:border-gray-700 dark:[&_input]:text-white/90">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">Servidor SMTP</label>
+                    <input type="text" name="smtp_host" value="{{ old('smtp_host', $smtp['host']) }}" placeholder="smtp.gmail.com" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    @error('smtp_host')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">Porta</label>
+                    <input type="number" name="smtp_port" value="{{ old('smtp_port', $smtp['port']) }}" min="1" max="65535" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <p class="mt-1 text-xs text-slate-400">587 (TLS) ou 465 (SSL).</p>
+                    @error('smtp_port')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">Usuário</label>
+                    <input type="text" name="smtp_username" value="{{ old('smtp_username', $smtp['username']) }}" autocomplete="off" placeholder="seuemail@gmail.com" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    @error('smtp_username')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">Senha</label>
+                    <input type="password" name="smtp_password" value="" autocomplete="new-password" placeholder="{{ $smtp['password'] !== '' ? '••••••••••• (já configurada — deixe em branco pra manter)' : 'Senha (ou senha de app)' }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    @error('smtp_password')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">E-mail remetente</label>
+                    <input type="email" name="smtp_from_address" value="{{ old('smtp_from_address', $smtp['from_address']) }}" placeholder="seuemail@gmail.com" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    @error('smtp_from_address')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">Nome do remetente</label>
+                    <input type="text" name="smtp_from_name" value="{{ old('smtp_from_name', $smtp['from_name']) }}" placeholder="{{ $empresa->nome }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                </div>
+            </div>
+
+            {{-- Teste do SMTP salvo --}}
+            <div class="mt-5 rounded-xl border border-slate-200 p-4 dark:border-gray-700"
+                 x-data="{
+                    email: '', testando: false, ok: false, msg: '',
+                    async testar() {
+                        this.testando = true; this.msg = '';
+                        try {
+                            const r = await fetch(@js(route('empresa.email.testar')), {
+                                method: 'POST',
+                                headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
+                                body: JSON.stringify({ email: this.email }),
+                            });
+                            const d = await r.json().catch(() => ({}));
+                            this.ok = r.ok;
+                            this.msg = d.message || (r.ok ? 'Enviado.' : 'Não foi possível testar.');
+                        } catch (e) {
+                            this.ok = false; this.msg = 'Sem comunicação com o servidor.';
+                        } finally { this.testando = false; }
+                    },
+                 }">
+                <p class="text-sm font-semibold text-slate-700 dark:text-white/90">Testar e-mail</p>
+                <p class="mt-0.5 text-xs text-slate-400">Usa a configuração <strong>salva</strong> e envia um e-mail de teste.</p>
+                <div class="mt-3 flex flex-wrap items-center gap-2">
+                    <input type="email" x-model="email" placeholder="para@exemplo.com" @keydown.enter.prevent="testar()"
+                           class="h-10 w-56 rounded-lg border border-slate-300 bg-transparent px-3 text-sm dark:border-gray-700 dark:text-white/90">
+                    <button type="button" @click="testar()" :disabled="testando || ! email"
+                            class="inline-flex h-10 items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
+                        <x-lucide-send class="h-4 w-4" /> <span x-text="testando ? 'Enviando...' : 'Enviar teste'"></span>
+                    </button>
+                </div>
+                <p x-show="msg" x-cloak x-text="msg" class="mt-3 text-xs font-semibold" :class="ok ? 'text-emerald-600' : 'text-rose-600'"></p>
             </div>
         </section>
 

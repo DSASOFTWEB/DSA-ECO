@@ -6,6 +6,7 @@ use App\Models\Contrato;
 use App\Repositories\Contracts\ContratoRepositoryInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\LazyCollection;
 
 class ContratoRepository extends BaseRepository implements ContratoRepositoryInterface
 {
@@ -14,16 +15,9 @@ class ContratoRepository extends BaseRepository implements ContratoRepositoryInt
         parent::__construct($model);
     }
 
-    public function ativosComVencimentoNoDia(int $dia, \DateTimeInterface $referencia): Collection
+    public function ativos(): LazyCollection
     {
-        return $this->model
-            ->where('status', 'ativo')
-            ->where('dia_vencimento', $dia)
-            ->where(function (Builder $query) use ($referencia) {
-                $query->whereNull('primeiro_vencimento')
-                    ->orWhereDate('primeiro_vencimento', '<=', $referencia);
-            })
-            ->get();
+        return $this->model->newQuery()->where('status', 'ativo')->lazyById(200);
     }
 
     public function ativosPorCliente(int $clienteId): Collection

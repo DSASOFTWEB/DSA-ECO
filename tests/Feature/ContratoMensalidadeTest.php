@@ -47,7 +47,8 @@ class ContratoMensalidadeTest extends TestCase
 
         $this->assertEquals(80.00, (float) $contrato->valor_caucao);
         $this->assertSame('2026-04-14', $contrato->primeiro_vencimento->toDateString());
-        $this->assertCount(2, $contrato->mensalidades);
+        // Caução + 1ª mensalidade (abril) + parcelas de maio a dezembro.
+        $this->assertCount(10, $contrato->mensalidades);
 
         $caucao = $contrato->mensalidades->firstWhere('tipo', 'caucao');
         $this->assertSame('pendente', $caucao->status);
@@ -62,6 +63,103 @@ class ContratoMensalidadeTest extends TestCase
         $this->assertNotNull($cliente->fresh()->carteirinha, 'A carteirinha deveria ser emitida automaticamente ao contratar.');
 
         Carbon::setTestNow();
+    }
+
+    public function test_contratar_gera_as_parcelas_restantes_do_ano(): void
+    {
+        Carbon::setTestNow('2026-03-05');
+
+        $contrato = $this->contratarPadrao('2026-03-05', 10, '30_dias');
+
+        $parcelas = $contrato->mensalidades()->where('tipo', 'mensalidade')->orderBy('competencia')->get();
+
+        // 1ª em 04/04 (30 dias) e depois todo dia 10, de maio a dezembro.
+        $this->assertCount(9, $parcelas);
+        $this->assertSame('2026-04-04', $parcelas->first()->data_vencimento->toDateString());
+        $this->assertSame(
+            ['2026-05-10', '2026-06-10', '2026-07-10', '2026-08-10', '2026-09-10', '2026-10-10', '2026-11-10', '2026-12-10'],
+            $parcelas->slice(1)->map(fn ($m) => $m->data_vencimento->toDateString())->values()->all()
+        );
+        $this->assertTrue($parcelas->every(fn ($m) => $m->status === 'pendente'));
+
+        Carbon::setTestNow();
+    }
+
+    public function test_contrato_assinado_em_dezembro_gera_as_12_parcelas_do_ano_seguinte(): void
+    {
+        Carbon::setTestNow('2026-12-05');
+
+        $contrato = $this->contratarPadrao('2026-12-05', 5, '30_dias');
+
+        $competencias = $contrato->mensalidades()->where('tipo', 'mensalidade')->orderBy('competencia')
+            ->get()->map(fn ($m) => $m->competencia->format('Y-m'))->all();
+
+        $this->assertCount(12, $competencias);
+        $this->assertSame('2027-01', $competencias[0]);
+        $this->assertSame('2027-12', $competencias[11]);
+
+        Carbon::setTestNow();
+    }
+
+    public function test_virada_do_ano_gera_as_12_parcelas_do_novo_ano_sem_duplicar(): void
+    {
+        Carbon::setTestNow('2026-03-05');
+        $contrato = $this->contratarPadrao('2026-03-05', 10, '30_dias');
+
+        Carbon::setTestNow('2027-01-01 01:00');
+        $this->artisan('mensalidades:gerar')->assertSuccessful();
+        $this->artisan('mensalidades:gerar')->assertSuccessful();
+
+        $doNovoAno = $contrato->mensalidades()->where('tipo', 'mensalidade')
+            ->whereYear('competencia', 2027)->orderBy('competencia')->get();
+
+        $this->assertCount(12, $doNovoAno);
+        $this->assertSame('2027-01-10', $doNovoAno->first()->data_vencimento->toDateString());
+        $this->assertSame('2027-02-10', $doNovoAno[1]->data_vencimento->toDateString());
+
+        Carbon::setTestNow();
+    }
+
+    public function test_scheduler_nao_gera_parcelas_retroativas_nem_para_contrato_cancelado(): void
+    {
+        Carbon::setTestNow('2026-03-05');
+        $contrato = $this->contratarPadrao('2026-03-05', 10, '30_dias');
+        $cancelado = $this->contratarPadrao('2026-03-05', 10, '30_dias');
+        app(ContratoService::class)->cancelar($cancelado, 'Teste');
+
+        // Simula uma parcela que sumiu (ex.: em agosto) e o job rodando em outubro.
+        $contrato->mensalidades()->where('tipo', 'mensalidade')->whereMonth('competencia', 8)->delete();
+        $contrato->mensalidades()->where('tipo', 'mensalidade')->whereMonth('competencia', 11)->delete();
+
+        Carbon::setTestNow('2026-10-02');
+        $this->artisan('mensalidades:gerar')->assertSuccessful();
+
+        $meses = $contrato->mensalidades()->where('tipo', 'mensalidade')->get()
+            ->map(fn ($m) => (int) $m->competencia->format('n'))->sort()->values()->all();
+        $this->assertNotContains(8, $meses, 'Não deve recriar parcela de mês já passado.');
+        $this->assertContains(11, $meses, 'Deve recompor parcela futura que estava faltando.');
+
+        $this->assertSame(0, $cancelado->mensalidades()->where('tipo', 'mensalidade')
+            ->whereIn('status', ['pendente', 'atrasado'])->count(), 'Contrato cancelado não ganha parcelas novas.');
+
+        Carbon::setTestNow();
+    }
+
+    private function contratarPadrao(string $inicio, int $dia, string $agendamento)
+    {
+        $cliente = Cliente::factory()->create();
+        $plano = Plano::factory()->create(['empresa_id' => $cliente->empresa_id, 'valor' => 100.00]);
+        $unidade = Unidade::factory()->create(['empresa_id' => $cliente->empresa_id]);
+
+        return app(ContratoService::class)->contratar([
+            'unidade_id' => $unidade->id,
+            'cliente_id' => $cliente->id,
+            'plano_id' => $plano->id,
+            'data_inicio' => $inicio,
+            'dia_vencimento' => $dia,
+            'valor_caucao' => 0,
+            'agendamento_primeiro_vencimento' => $agendamento,
+        ]);
     }
 
     public function test_contratar_permite_escolher_a_data_da_primeira_mensalidade(): void

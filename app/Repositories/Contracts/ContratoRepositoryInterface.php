@@ -3,14 +3,15 @@
 namespace App\Repositories\Contracts;
 
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\LazyCollection;
 
 interface ContratoRepositoryInterface extends RepositoryInterface
 {
     /**
-     * Contratos ativos cujo dia de vencimento é o informado — usado pelo
-     * job mensal que gera as mensalidades do mês corrente.
+     * Todos os contratos ativos, em lotes — usado pelo job diário que
+     * garante as parcelas do ano corrente de cada contrato.
      */
-    public function ativosComVencimentoNoDia(int $dia, \DateTimeInterface $referencia): Collection;
+    public function ativos(): LazyCollection;
 
     public function ativosPorCliente(int $clienteId): Collection;
 }

@@ -29,28 +29,79 @@ class MensalidadeService
     ) {}
 
     /**
-     * Gera (se ainda não existir) a mensalidade do mês corrente para todo
-     * contrato ativo cujo dia de vencimento seja o informado. Idempotente:
-     * pode ser executado mais de uma vez no mesmo dia sem duplicar cobranças
-     * (respeita a constraint única contrato_id+competencia).
+     * Roda diariamente (Scheduler): garante que todo contrato ativo tenha as
+     * parcelas do ano corrente geradas. Na prática só cria algo na virada do
+     * ano (as 12 parcelas do novo ano) ou se alguma parcela ficou faltando.
+     * Idempotente: nunca duplica (constraint contrato+competência+tipo).
      */
-    public function gerarMensalidadesDoDia(int $dia, ?Carbon $referencia = null): int
+    public function gerarParcelasDoAnoParaAtivos(?Carbon $referencia = null): int
     {
         $referencia ??= now();
-        $competencia = $referencia->copy()->startOfMonth();
         $geradas = 0;
 
-        foreach ($this->contratos->ativosComVencimentoNoDia($dia, $referencia) as $contrato) {
+        foreach ($this->contratos->ativos() as $contrato) {
             try {
-                $mensalidade = $this->gerarParaContrato($contrato, $competencia);
-                $geradas += $mensalidade->wasRecentlyCreated ? 1 : 0;
+                $geradas += $this->gerarParcelasRestantesDoAno($contrato, $referencia);
             } catch (Throwable $e) {
                 // Uma falha isolada não pode interromper a geração dos demais contratos.
-                Log::error('Falha ao gerar mensalidade', [
+                Log::error('Falha ao gerar parcelas do ano', [
                     'contrato_id' => $contrato->id,
                     'erro' => $e->getMessage(),
                 ]);
             }
+        }
+
+        return $geradas;
+    }
+
+    /**
+     * Gera as parcelas mensais que faltam até dezembro do ano da referência.
+     * Nunca cria parcela de mês já passado (evita cobrança retroativa que
+     * viraria "atrasada" e bloquearia o acesso), nem antes da 1ª mensalidade
+     * do contrato, nem depois do fim do contrato (data_fim). Se a 1ª
+     * mensalidade cai num ano posterior, gera até dezembro daquele ano.
+     * Retorna quantas parcelas foram criadas.
+     */
+    public function gerarParcelasRestantesDoAno(Contrato $contrato, ?Carbon $referencia = null): int
+    {
+        $referencia = ($referencia ?? now())->copy()->startOfMonth();
+
+        $inicio = $contrato->primeiro_vencimento
+            ? $contrato->primeiro_vencimento->copy()->startOfMonth()->addMonthNoOverflow()
+            : $contrato->data_inicio->copy()->startOfMonth();
+
+        if ($inicio->lt($referencia)) {
+            $inicio = $referencia->copy();
+        }
+
+        $ano = max($referencia->year, $contrato->primeiro_vencimento?->year ?? $referencia->year);
+        $fim = Carbon::create($ano, 12, 1)->startOfMonth();
+
+        if ($contrato->data_fim && $contrato->data_fim->copy()->startOfMonth()->lt($fim)) {
+            $fim = $contrato->data_fim->copy()->startOfMonth();
+        }
+
+        if ($inicio->gt($fim)) {
+            return 0;
+        }
+
+        $existentes = Mensalidade::query()
+            ->withoutGlobalScopes()
+            ->where('contrato_id', $contrato->id)
+            ->where('tipo', 'mensalidade')
+            ->whereBetween('competencia', [$inicio->toDateString(), $fim->toDateString()])
+            ->pluck('competencia')
+            ->map(fn ($c) => Carbon::parse($c)->format('Y-m'))
+            ->all();
+
+        $geradas = 0;
+        for ($competencia = $inicio->copy(); $competencia->lte($fim); $competencia->addMonthNoOverflow()) {
+            if (in_array($competencia->format('Y-m'), $existentes, true)) {
+                continue;
+            }
+
+            $this->gerarParaContrato($contrato, $competencia->copy());
+            $geradas++;
         }
 
         return $geradas;

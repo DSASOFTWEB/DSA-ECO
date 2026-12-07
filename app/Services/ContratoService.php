@@ -88,6 +88,9 @@ class ContratoService
 
             $this->mensalidadeService->gerarCaucaoParaContrato($contrato);
             $this->mensalidadeService->gerarPrimeiraMensalidade($contrato);
+            // Já deixa lançadas as demais parcelas até dezembro; na virada do
+            // ano o scheduler gera as 12 do ano seguinte.
+            $this->mensalidadeService->gerarParcelasRestantesDoAno($contrato);
 
             $this->carteirinhaService->emitirParaCliente($contrato->cliente);
             foreach ($contrato->dependentes as $dependente) {
@@ -216,6 +219,7 @@ class ContratoService
 
             $competencia = now()->startOfMonth();
             $this->mensalidadeService->gerarParaContrato($contrato, $competencia);
+            $this->mensalidadeService->gerarParcelasRestantesDoAno($contrato);
 
             $this->comissaoService->calcularParaReativacao($contrato);
 

@@ -8,6 +8,7 @@ use App\Models\Empresa;
 use App\Models\Unidade;
 use App\Models\User;
 use App\Services\Integrations\CnpjConsultaService;
+use App\Services\LicencaService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -54,8 +55,10 @@ class CadastroEmpresaController extends Controller
                 'email' => $dados['admin_email'],
                 'plano_saas' => 'padrao',
                 'status' => 'ativo',
-                'trial_termina_em' => now()->addDays(14),
             ]);
+
+            // Já nasce sob controle do super admin: teste grátis + licença.
+            app(LicencaService::class)->iniciarTeste($empresa);
 
             $unidade = Unidade::create([
                 'empresa_id' => $empresa->id,
@@ -79,7 +82,9 @@ class CadastroEmpresaController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
+        $fimTeste = $user->empresa->fresh()->licenca_vence_em->format('d/m/Y');
+
         return redirect()->route('dashboard')
-            ->with('sucesso', "Conta criada com sucesso! Bem-vindo(a), {$user->name}. Você tem 14 dias de teste grátis.");
+            ->with('sucesso', "Conta criada com sucesso! Bem-vindo(a), {$user->name}. Seu teste grátis vai até {$fimTeste}.");
     }
 }

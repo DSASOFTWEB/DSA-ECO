@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\NegocioException;
 use App\Models\Empresa;
 use App\Models\LicencaFatura;
+use App\Models\PlataformaConfiguracao;
 use App\Services\Integrations\MercadoPagoService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,49 @@ class LicencaService
     public function estaBloqueada(Empresa $empresa): bool
     {
         return $this->situacao($empresa) === 'bloqueada';
+    }
+
+    /**
+     * Padrões aplicados a toda empresa que se cadastra sozinha pelo site
+     * (definidos pelo super admin na tela "Mercado Pago da DSA").
+     *
+     * @return array{valor: ?float, dias_teste: int, tolerancia: int}
+     */
+    public function padroesNovoCadastro(): array
+    {
+        $valor = PlataformaConfiguracao::obter('licenca.valor_padrao');
+
+        return [
+            'valor' => is_numeric($valor) && (float) $valor > 0 ? (float) $valor : null,
+            'dias_teste' => (int) (PlataformaConfiguracao::obter('licenca.dias_teste', '14')),
+            'tolerancia' => (int) (PlataformaConfiguracao::obter('licenca.tolerancia_padrao', '5')),
+        ];
+    }
+
+    /**
+     * Empresa recém-cadastrada: já nasce sob controle do super admin, com a
+     * licença vencendo no fim do teste grátis e a mensalidade padrão.
+     */
+    public function iniciarTeste(Empresa $empresa): Empresa
+    {
+        $padroes = $this->padroesNovoCadastro();
+        $fimTeste = now()->startOfDay()->addDays($padroes['dias_teste']);
+
+        $empresa->forceFill([
+            'trial_termina_em' => $fimTeste->toDateString(),
+            'licenca_vence_em' => $fimTeste->toDateString(),
+            'licenca_valor_mensal' => $padroes['valor'],
+            'licenca_dias_tolerancia' => $padroes['tolerancia'],
+        ])->save();
+
+        return $empresa;
+    }
+
+    /** Ainda no teste grátis: nunca pagou nenhuma fatura de licença. */
+    public function emTeste(Empresa $empresa): bool
+    {
+        return $empresa->trial_termina_em !== null
+            && ! LicencaFatura::withoutGlobalScopes()->where('empresa_id', $empresa->id)->where('status', 'pago')->exists();
     }
 
     /** Data a partir da qual o acesso será bloqueado (vencimento + tolerância). */

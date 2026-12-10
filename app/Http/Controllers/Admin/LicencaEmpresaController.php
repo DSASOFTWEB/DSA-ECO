@@ -36,13 +36,19 @@ class LicencaEmpresaController extends Controller
 
         $situacoes = $empresas->mapWithKeys(fn (Empresa $e) => [$e->id => $this->licencas->situacao($e)]);
 
+        $pagantes = LicencaFatura::withoutGlobalScopes()->where('status', 'pago')->distinct()->pluck('empresa_id')->flip();
+        $emTeste = $empresas->filter(fn (Empresa $e) => $e->trial_termina_em && ! isset($pagantes[$e->id]))->pluck('id')->flip();
+        $novas = $empresas->filter(fn (Empresa $e) => $e->created_at?->gte(now()->subDays(7)))->pluck('id')->flip();
+
+        $resumo = $situacoes->countBy()->put('novas', $novas->count());
+
         if ($filtro = $request->string('situacao')->value()) {
-            $empresas = $empresas->filter(fn (Empresa $e) => $situacoes[$e->id] === $filtro)->values();
+            $empresas = $empresas->filter(fn (Empresa $e) => $filtro === 'novas'
+                ? isset($novas[$e->id])
+                : $situacoes[$e->id] === $filtro)->values();
         }
 
-        $resumo = $situacoes->countBy();
-
-        return view('licencas.index', compact('empresas', 'situacoes', 'resumo'));
+        return view('licencas.index', compact('empresas', 'situacoes', 'resumo', 'emTeste', 'novas'));
     }
 
     public function edit(Empresa $empresa): View
@@ -115,7 +121,23 @@ class LicencaEmpresaController extends Controller
             'temSecret' => filled(PlataformaConfiguracao::obter('mercadopago.webhook_secret')),
             'usaEnv' => blank($token) && filled(config('mercadopago.access_token')),
             'finalToken' => $token ? substr($token, -6) : null,
+            'padroes' => $this->licencas->padroesNovoCadastro(),
         ]);
+    }
+
+    public function salvarPadroes(Request $request): RedirectResponse
+    {
+        $dados = $request->validate([
+            'valor_padrao' => ['nullable', 'numeric', 'min:0', 'max:999999'],
+            'dias_teste' => ['required', 'integer', 'min:0', 'max:365'],
+            'tolerancia_padrao' => ['required', 'integer', 'min:0', 'max:60'],
+        ], [], ['valor_padrao' => 'mensalidade padrão', 'dias_teste' => 'dias de teste', 'tolerancia_padrao' => 'tolerância']);
+
+        PlataformaConfiguracao::definir('licenca.valor_padrao', filled($dados['valor_padrao'] ?? null) ? (string) $dados['valor_padrao'] : null);
+        PlataformaConfiguracao::definir('licenca.dias_teste', (string) $dados['dias_teste']);
+        PlataformaConfiguracao::definir('licenca.tolerancia_padrao', (string) $dados['tolerancia_padrao']);
+
+        return back()->with('sucesso', 'Padrões para novos cadastros salvos.');
     }
 
     public function salvarConfiguracoes(Request $request): RedirectResponse

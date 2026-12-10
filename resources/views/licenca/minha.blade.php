@@ -23,14 +23,20 @@
                     <p class="text-sm text-gray-500">Sua licença não possui cobrança configurada. Em caso de dúvidas, fale com o suporte.</p>
                 @else
                     <dl class="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
-                        <div><dt class="text-slate-400">Válida até</dt><dd class="text-lg font-semibold text-gray-900 dark:text-white">{{ $empresa->licenca_vence_em->format('d/m/Y') }}</dd></div>
-                        <div><dt class="text-slate-400">Mensalidade</dt><dd class="text-lg font-semibold text-gray-900 dark:text-white">R$ {{ number_format((float) $empresa->licenca_valor_mensal, 2, ',', '.') }}</dd></div>
+                        <div><dt class="text-slate-400">{{ $historico->isEmpty() && $empresa->trial_termina_em ? 'Teste grátis até' : 'Válida até' }}</dt><dd class="text-lg font-semibold text-gray-900 dark:text-white">{{ $empresa->licenca_vence_em->format('d/m/Y') }}</dd></div>
+                        <div><dt class="text-slate-400">Mensalidade</dt><dd class="text-lg font-semibold text-gray-900 dark:text-white">{{ $empresa->licenca_valor_mensal ? 'R$ '.number_format((float) $empresa->licenca_valor_mensal, 2, ',', '.') : 'a definir' }}</dd></div>
                         @if ($situacao !== 'bloqueada' && $bloqueiaEm)
                             <div><dt class="text-slate-400">Bloqueio se não pagar</dt><dd>{{ $bloqueiaEm->format('d/m/Y') }}</dd></div>
                         @endif
                     </dl>
                 @endif
             </div>
+
+            @if (! $fatura && $situacao !== 'sem_controle')
+                <div class="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                    O valor da sua mensalidade ainda não foi definido. Fale com o suporte da DSA para receber a cobrança e continuar usando o sistema.
+                </div>
+            @endif
 
             @if ($fatura)
                 <div class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900">

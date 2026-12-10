@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('titulo', 'Mercado Pago da DSA')
+@section('titulo', 'Configurações do SaaS')
 
 @section('conteudo')
     <div class="mb-4">
@@ -60,7 +60,39 @@
             </div>
         </div>
 
-        <div class="rounded-2xl border border-gray-200 bg-white p-6 text-sm shadow-sm dark:border-gray-800 dark:bg-gray-900">
+        <div class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900 lg:col-span-2">
+            <h3 class="text-base font-semibold text-gray-900 dark:text-white">Novos cadastros pelo site</h3>
+            <p class="mb-5 mt-1 text-sm text-gray-500">Toda empresa que se cadastra sozinha já entra no seu controle com estes valores. Depois você ajusta cada uma em "Gerenciar".</p>
+
+            <form method="POST" action="{{ route('licencas.padroes.salvar') }}" class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                @csrf
+                @method('PUT')
+                <div>
+                    <label class="mb-1 block text-xs font-medium text-slate-500">Mensalidade padrão (R$)</label>
+                    <input type="number" step="0.01" min="0" name="valor_padrao" value="{{ old('valor_padrao', $padroes['valor']) }}" placeholder="ex.: 199.90" class="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white">
+                </div>
+                <div>
+                    <label class="mb-1 block text-xs font-medium text-slate-500">Dias de teste grátis</label>
+                    <input type="number" min="0" max="365" name="dias_teste" value="{{ old('dias_teste', $padroes['dias_teste']) }}" required class="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white">
+                </div>
+                <div>
+                    <label class="mb-1 block text-xs font-medium text-slate-500">Dias de tolerância</label>
+                    <input type="number" min="0" max="60" name="tolerancia_padrao" value="{{ old('tolerancia_padrao', $padroes['tolerancia']) }}" required class="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white">
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-3 sm:col-span-3">
+                    <p class="text-xs text-gray-500">
+                        @if (! $padroes['valor'])
+                            <span class="font-medium text-amber-600">Sem mensalidade padrão, a empresa nova não consegue gerar o Pix quando o teste acabar.</span>
+                        @else
+                            Ex.: cadastro hoje → teste até {{ now()->addDays($padroes['dias_teste'])->format('d/m/Y') }}, depois R$ {{ number_format($padroes['valor'], 2, ',', '.') }}/mês.
+                        @endif
+                    </p>
+                    <button class="h-11 rounded-lg bg-brand-500 px-5 text-sm font-semibold text-white hover:bg-brand-600">Salvar padrões</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="rounded-2xl border border-gray-200 bg-white p-6 text-sm shadow-sm dark:border-gray-800 dark:bg-gray-900 lg:col-start-3 lg:row-start-1">
             <h3 class="mb-3 font-semibold text-gray-900 dark:text-white">Onde pegar</h3>
             <ol class="list-decimal space-y-2 pl-4 text-gray-600 dark:text-gray-400">
                 <li>Acesse <strong>mercadopago.com.br/developers</strong> → <em>Suas integrações</em> → sua aplicação.</li>

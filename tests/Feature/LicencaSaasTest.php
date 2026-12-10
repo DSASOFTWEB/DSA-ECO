@@ -197,6 +197,47 @@ class LicencaSaasTest extends TestCase
         $this->actingAs($this->superAdmin())->get(route('dashboard'))->assertRedirect(route('licencas.index'));
     }
 
+    public function test_autocadastro_ja_nasce_sob_controle_do_super_admin(): void
+    {
+        Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
+        \App\Models\PlataformaConfiguracao::definir('licenca.valor_padrao', '149.90');
+        \App\Models\PlataformaConfiguracao::definir('licenca.dias_teste', '10');
+        \App\Models\PlataformaConfiguracao::definir('licenca.tolerancia_padrao', '3');
+
+        $this->post(route('cadastro.store'), [
+            'empresa_nome' => 'Parque Novo Teste',
+            'unidade_nome' => 'Matriz',
+            'admin_nome' => 'Dono',
+            'admin_email' => 'dono@parquenovo.com.br',
+            'admin_password' => 'SenhaForte#2026',
+            'admin_password_confirmation' => 'SenhaForte#2026',
+        ])->assertRedirect(route('dashboard'))->assertSessionHas('sucesso', fn ($m) => str_contains($m, '20/12/2026'));
+
+        $empresa = Empresa::where('nome', 'Parque Novo Teste')->firstOrFail();
+        $this->assertSame('2026-12-20', $empresa->licenca_vence_em->toDateString());
+        $this->assertEquals(149.90, (float) $empresa->licenca_valor_mensal);
+        $this->assertSame(3, $empresa->licenca_dias_tolerancia);
+        $this->assertSame('em_dia', app(LicencaService::class)->situacao($empresa));
+
+        // Aparece para o super admin como novo e em teste.
+        auth()->logout();
+        $this->actingAs($this->superAdmin())->get(route('licencas.index', ['situacao' => 'novas']))
+            ->assertOk()->assertSee('Parque Novo Teste')->assertSee('Em teste');
+
+        // Fim do teste + tolerância sem pagar: bloqueia.
+        Carbon::setTestNow('2026-12-24 10:00');
+        $this->assertSame('bloqueada', app(LicencaService::class)->situacao($empresa->fresh()));
+    }
+
+    public function test_super_admin_salva_padroes_de_novos_cadastros(): void
+    {
+        $this->actingAs($this->superAdmin())->put(route('licencas.padroes.salvar'), [
+            'valor_padrao' => '99.90', 'dias_teste' => 7, 'tolerancia_padrao' => 2,
+        ])->assertSessionHas('sucesso');
+
+        $this->assertSame(['valor' => 99.9, 'dias_teste' => 7, 'tolerancia' => 2], app(LicencaService::class)->padroesNovoCadastro());
+    }
+
     public function test_form_da_empresa_nao_altera_a_licenca(): void
     {
         $empresa = $this->empresaComLicenca('2026-12-31');

@@ -5,6 +5,7 @@
 @section('conteudo')
     @php
         $cards = [
+            ['novas', 'Novos cadastros (7 dias)', 'text-sky-600 dark:text-sky-400'],
             ['em_dia', 'Em dia', 'text-emerald-600 dark:text-emerald-400'],
             ['vencendo', 'Vencendo (5 dias)', 'text-amber-600 dark:text-amber-400'],
             ['tolerancia', 'Vencidas (tolerância)', 'text-orange-600 dark:text-orange-400'],
@@ -13,7 +14,7 @@
         ];
     @endphp
 
-    <div class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
+    <div class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
         @foreach ($cards as [$chave, $rotulo, $corValor])
             <a href="{{ route('licencas.index', request('situacao') === $chave ? [] : ['situacao' => $chave]) }}"
                class="rounded-2xl border bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-gray-900
@@ -31,7 +32,7 @@
         @if (request()->hasAny(['busca', 'situacao']))
             <a href="{{ route('licencas.index') }}" class="px-2 py-2.5 text-sm text-gray-500 hover:underline">Limpar</a>
         @endif
-        <a href="{{ route('licencas.configuracoes') }}" class="ml-auto rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5">⚙ Mercado Pago da DSA</a>
+        <a href="{{ route('licencas.configuracoes') }}" class="ml-auto rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5">⚙ Configurações (Mercado Pago e novos cadastros)</a>
     </form>
 
     <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
@@ -50,8 +51,16 @@
                     @forelse ($empresas as $empresa)
                         <tr class="hover:bg-gray-50 dark:hover:bg-white/[0.02]">
                             <td class="px-5 py-3">
-                                <p class="font-medium text-gray-900 dark:text-white">{{ $empresa->nome }}</p>
-                                <p class="text-xs text-gray-500">{{ $empresa->cnpj ?: '—' }} @if($empresa->status !== 'ativo') · <span class="text-rose-500">{{ $empresa->status }}</span>@endif</p>
+                                <p class="font-medium text-gray-900 dark:text-white">
+                                    {{ $empresa->nome }}
+                                    @if (isset($novas[$empresa->id]))<span class="ml-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">Novo</span>@endif
+                                    @if (isset($emTeste[$empresa->id]))<span class="ml-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Em teste</span>@endif
+                                </p>
+                                <p class="text-xs text-gray-500">
+                                    {{ $empresa->cnpj ?: '—' }} · {{ $empresa->email ?: 'sem e-mail' }}{{ $empresa->telefone ? ' · '.$empresa->telefone : '' }}
+                                    · cadastro {{ $empresa->created_at?->format('d/m/Y') }}
+                                    @if($empresa->status !== 'ativo') · <span class="text-rose-500">{{ $empresa->status }}</span>@endif
+                                </p>
                             </td>
                             <td class="px-5 py-3">{{ $empresa->licenca_valor_mensal !== null ? 'R$ '.number_format((float) $empresa->licenca_valor_mensal, 2, ',', '.') : '—' }}</td>
                             <td class="px-5 py-3">

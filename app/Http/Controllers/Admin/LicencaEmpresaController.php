@@ -7,6 +7,8 @@ use App\Exceptions\NegocioException;
 use App\Http\Controllers\Controller;
 use App\Models\Empresa;
 use App\Models\LicencaFatura;
+use App\Models\PlataformaConfiguracao;
+use App\Services\Integrations\MercadoPagoService;
 use App\Services\LicencaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -101,6 +103,57 @@ class LicencaEmpresaController extends Controller
         }
 
         return back()->with('sucesso', 'Pagamento registrado. Licença válida até '.$fatura->licenca_ate->format('d/m/Y').'.');
+    }
+
+    /** Conta Mercado Pago da DSA, que recebe o Pix das licenças. */
+    public function configuracoes(): View
+    {
+        $token = PlataformaConfiguracao::obter('mercadopago.access_token');
+
+        return view('licencas.configuracoes', [
+            'temToken' => filled($token),
+            'temSecret' => filled(PlataformaConfiguracao::obter('mercadopago.webhook_secret')),
+            'usaEnv' => blank($token) && filled(config('mercadopago.access_token')),
+            'finalToken' => $token ? substr($token, -6) : null,
+        ]);
+    }
+
+    public function salvarConfiguracoes(Request $request): RedirectResponse
+    {
+        $dados = $request->validate([
+            'mercadopago_access_token' => ['nullable', 'string', 'max:255'],
+            'mercadopago_webhook_secret' => ['nullable', 'string', 'max:255'],
+            'remover' => ['nullable', 'boolean'],
+        ]);
+
+        if ($request->boolean('remover')) {
+            PlataformaConfiguracao::definir('mercadopago.access_token', null);
+            PlataformaConfiguracao::definir('mercadopago.webhook_secret', null);
+
+            return back()->with('sucesso', 'Credenciais removidas. O sistema volta a usar as do .env (se houver).');
+        }
+
+        // Campo em branco = manter o valor já salvo.
+        foreach (['access_token', 'webhook_secret'] as $campo) {
+            if (filled($dados["mercadopago_{$campo}"] ?? null)) {
+                PlataformaConfiguracao::definir("mercadopago.{$campo}", trim($dados["mercadopago_{$campo}"]));
+            }
+        }
+
+        return back()->with('sucesso', 'Mercado Pago da DSA salvo.');
+    }
+
+    public function testarMercadoPago(): RedirectResponse
+    {
+        try {
+            $conta = MercadoPagoService::plataforma()->contaAtual();
+        } catch (\Throwable $e) {
+            return back()->with('erro', 'Token recusado pelo Mercado Pago: '.\Illuminate\Support\Str::limit($e->getMessage(), 180));
+        }
+
+        $nome = trim(($conta['first_name'] ?? '').' '.($conta['last_name'] ?? '')) ?: ($conta['nickname'] ?? 'conta');
+
+        return back()->with('sucesso', "Conexão OK — conta {$nome} ({$conta['email']}) · ID {$conta['id']}.");
     }
 
     public function gerarPix(Empresa $empresa): RedirectResponse

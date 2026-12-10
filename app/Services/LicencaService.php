@@ -119,7 +119,7 @@ class LicencaService
         $empresa = Empresa::findOrFail($fatura->empresa_id);
         $expiraEm = now()->addDay();
 
-        $cobranca = MercadoPagoService::paraEmpresa(null)->criarCobrancaPix(
+        $cobranca = MercadoPagoService::plataforma()->criarCobrancaPix(
             valor: (float) $fatura->valor,
             descricao: "Licença do sistema - {$empresa->nome} - venc. {$fatura->vencimento->format('d/m/Y')}",
             // Sufixo de tempo: a idempotency key do MP é a referência, e um Pix
@@ -155,7 +155,7 @@ class LicencaService
             return false;
         }
 
-        $pagamento = MercadoPagoService::paraEmpresa(null)->consultarPagamento($fatura->gateway_payment_id);
+        $pagamento = MercadoPagoService::plataforma()->consultarPagamento($fatura->gateway_payment_id);
 
         if (($pagamento['status'] ?? null) !== 'approved') {
             return false;

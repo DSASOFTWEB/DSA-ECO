@@ -31,6 +31,7 @@
         @if (request()->hasAny(['busca', 'situacao']))
             <a href="{{ route('licencas.index') }}" class="px-2 py-2.5 text-sm text-gray-500 hover:underline">Limpar</a>
         @endif
+        <a href="{{ route('licencas.configuracoes') }}" class="ml-auto rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5">⚙ Mercado Pago da DSA</a>
     </form>
 
     <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Webhooks;
 use App\Http\Controllers\Controller;
 use App\Jobs\ProcessarWebhookMercadoPagoJob;
 use App\Models\Empresa;
+use App\Models\PlataformaConfiguracao;
 use App\Models\WebhookMercadoPago;
 use App\Services\Integrations\MercadoPagoService;
 use Illuminate\Http\JsonResponse;
@@ -27,8 +28,11 @@ use Illuminate\Support\Facades\Log;
  */
 class MercadoPagoWebhookController extends Controller
 {
-    public function __invoke(Request $request, MercadoPagoService $mercadoPagoPlataforma): JsonResponse
+    public function __invoke(Request $request): JsonResponse
     {
+        // Conta da plataforma: cadastrada pelo super admin, ou .env.
+        $mercadoPagoPlataforma = MercadoPagoService::plataforma();
+
         $dataId = $request->input('data.id') ?? $request->input('id');
         $tipo = $request->input('type') ?? $request->input('topic');
         $xSignature = (string) $request->header('x-signature');
@@ -42,6 +46,7 @@ class MercadoPagoWebhookController extends Controller
         // configurado (dev local, sem credencial real do Mercado Pago)
         // segue sem bloquear.
         $existeSegredoConfigurado = filled(config('mercadopago.webhook_secret'))
+            || filled(PlataformaConfiguracao::obter('mercadopago.webhook_secret'))
             || Empresa::whereNotNull('configuracoes->mercadopago->webhook_secret')->exists();
 
         if (! $assinaturaValida && $existeSegredoConfigurado) {

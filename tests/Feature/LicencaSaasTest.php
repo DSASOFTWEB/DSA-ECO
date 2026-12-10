@@ -168,6 +168,30 @@ class LicencaSaasTest extends TestCase
         $this->assertSame('2026-12-31', $empresa->fresh()->licenca_vence_em->toDateString());
     }
 
+    public function test_super_admin_salva_token_mercado_pago_da_plataforma_criptografado(): void
+    {
+        $super = $this->superAdmin();
+
+        $this->actingAs($super)->get(route('licencas.configuracoes'))->assertOk()->assertSee('Nenhum token');
+
+        $this->actingAs($super)->put(route('licencas.configuracoes.salvar'), [
+            'mercadopago_access_token' => 'APP_USR-123-abcdef',
+            'mercadopago_webhook_secret' => 'segredo-xyz',
+        ])->assertSessionHas('sucesso');
+
+        $this->assertSame('APP_USR-123-abcdef', \App\Models\PlataformaConfiguracao::obter('mercadopago.access_token'));
+        $this->assertDatabaseMissing('plataforma_configuracoes', ['valor' => 'APP_USR-123-abcdef']);
+
+        // Em branco = mantém o que já estava salvo.
+        $this->actingAs($super)->put(route('licencas.configuracoes.salvar'), ['mercadopago_access_token' => ''])->assertSessionHas('sucesso');
+        $this->assertSame('segredo-xyz', \App\Models\PlataformaConfiguracao::obter('mercadopago.webhook_secret'));
+
+        $this->actingAs($super)->get(route('licencas.configuracoes'))->assertSee('abcdef');
+
+        $empresaUser = User::factory()->create(['empresa_id' => $this->empresaComLicenca(null)->id]);
+        $this->actingAs($empresaUser)->get(route('licencas.configuracoes'))->assertForbidden();
+    }
+
     public function test_form_da_empresa_nao_altera_a_licenca(): void
     {
         $empresa = $this->empresaComLicenca('2026-12-31');

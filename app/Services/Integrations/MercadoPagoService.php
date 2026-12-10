@@ -4,6 +4,7 @@ namespace App\Services\Integrations;
 
 use App\Exceptions\IntegrationException;
 use App\Models\Empresa;
+use App\Models\PlataformaConfiguracao;
 use App\Services\Integrations\Concerns\RealizaRequisicoesComRetry;
 use Carbon\CarbonInterface;
 
@@ -51,6 +52,19 @@ class MercadoPagoService
     }
 
     /**
+     * Conta Mercado Pago da PLATAFORMA (DSA): a cadastrada pelo super admin
+     * (tela Licenças > Mercado Pago da DSA); sem cadastro, cai no .env.
+     * Recebe a licença do SaaS e valida/consulta webhooks sem empresa.
+     */
+    public static function plataforma(): self
+    {
+        return new self(
+            accessToken: PlataformaConfiguracao::obter('mercadopago.access_token'),
+            webhookSecret: PlataformaConfiguracao::obter('mercadopago.webhook_secret'),
+        );
+    }
+
+    /**
      * Cria uma cobrança Pix (pagamento com expiração) para uma mensalidade
      * ou venda. Retorna o payload bruto do Mercado Pago, de onde a
      * aplicação extrai o QR Code (campo point_of_interaction) e o id do
@@ -90,6 +104,18 @@ class MercadoPagoService
             maxTentativas: $this->maxTentativas,
             delayMs: $this->delayMs,
         );
+    }
+
+    /** Dados da conta dona do token (GET /users/me) — usado para testar a credencial. */
+    public function contaAtual(): array
+    {
+        $this->garantirConfigurado();
+
+        $resposta = $this->client($this->timeout)->get("{$this->baseUrl}/users/me", [
+            'headers' => ['Authorization' => "Bearer {$this->accessToken}"],
+        ]);
+
+        return json_decode((string) $resposta->getBody(), true) ?? [];
     }
 
     public function consultarPagamento(string $paymentId): array

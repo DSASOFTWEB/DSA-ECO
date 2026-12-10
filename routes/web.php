@@ -338,6 +338,9 @@ Route::middleware('auth')->group(function () {
     // Licença do SaaS — painel do super admin (equipe DSA).
     Route::middleware('role:super_admin')->prefix('licencas')->name('licencas.')->group(function () {
         Route::get('/', [\App\Http\Controllers\Admin\LicencaEmpresaController::class, 'index'])->name('index');
+        Route::get('mercado-pago', [\App\Http\Controllers\Admin\LicencaEmpresaController::class, 'configuracoes'])->name('configuracoes');
+        Route::put('mercado-pago', [\App\Http\Controllers\Admin\LicencaEmpresaController::class, 'salvarConfiguracoes'])->name('configuracoes.salvar');
+        Route::post('mercado-pago/testar', [\App\Http\Controllers\Admin\LicencaEmpresaController::class, 'testarMercadoPago'])->middleware('throttle:10,1')->name('configuracoes.testar');
         Route::get('{empresa}', [\App\Http\Controllers\Admin\LicencaEmpresaController::class, 'edit'])->name('edit');
         Route::put('{empresa}', [\App\Http\Controllers\Admin\LicencaEmpresaController::class, 'update'])->name('update');
         Route::post('{empresa}/baixa', [\App\Http\Controllers\Admin\LicencaEmpresaController::class, 'baixaManual'])->name('baixa');

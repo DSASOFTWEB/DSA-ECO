@@ -58,7 +58,9 @@ class ProcessarWebhookMercadoPagoJob implements ShouldQueue
         // com o token errado (de outra empresa, ou o global quando o
         // pagamento é de uma empresa com conta própria) dá 404/403 no
         // Mercado Pago, já que o token só enxerga os pagamentos da própria conta.
-        $mercadoPago = MercadoPagoService::paraEmpresa($webhook->empresa);
+        $mercadoPago = $webhook->empresa
+            ? MercadoPagoService::paraEmpresa($webhook->empresa)
+            : MercadoPagoService::plataforma();
 
         try {
             $pagamentoRemoto = $mercadoPago->consultarPagamento((string) $webhook->gateway_id);

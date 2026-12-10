@@ -8,6 +8,7 @@ use App\Models\Mensalidade;
 use App\Models\Venda;
 use App\Models\WebhookMercadoPago;
 use App\Services\Integrations\MercadoPagoService;
+use App\Services\LicencaService;
 use App\Services\Integrations\Pix\MercadoPagoPixGateway;
 use App\Services\MensalidadeService;
 use App\Services\PdvPixService;
@@ -95,6 +96,13 @@ class ProcessarWebhookMercadoPagoJob implements ShouldQueue
                     if ($venda) {
                         $vendaService->confirmarPagamentoOnline($venda, (string) $webhook->gateway_id, $pagamentoRemoto);
                     }
+                } elseif ($tipo === LicencaService::PREFIXO_REFERENCIA && $id) {
+                    // Licença do SaaS: "licenca:{faturaId}:{timestamp}" — pago na conta da plataforma.
+                    app(LicencaService::class)->confirmarPorReferencia(
+                        explode(':', $id)[0],
+                        (string) $webhook->gateway_id,
+                        $pagamentoRemoto['payment_method_id'] ?? 'pix',
+                    );
                 } elseif ($tipo === MercadoPagoPixGateway::PREFIXO_REFERENCIA) {
                     $cobranca = CobrancaPix::withoutGlobalScopes()
                         ->where('empresa_id', $webhook->empresa_id)

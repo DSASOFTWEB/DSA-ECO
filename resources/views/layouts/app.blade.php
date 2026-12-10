@@ -67,9 +67,17 @@
                 ['auditoria', 'auditoria.index', 'Auditoria', 'search'],
                 ['cidades', 'cidades.index', 'Cidades (IBGE)', 'map'],
                 ['empresa', 'empresa.edit', 'Minha Empresa', 'settings'],
+                ['licenca', 'licenca.minha', 'Minha Licença', 'shield'],
                 ['relatorios', 'relatorios.index', 'Relatórios', 'report'],
             ],
         ];
+
+        // Equipe DSA (super admin): cobrança da licença das empresas do SaaS.
+        if (auth()->user()?->hasRole('super_admin')) {
+            $menuGroups = ['SaaS (DSA)' => [
+                ['licencas', 'licencas.index', 'Licenças das Empresas', 'key'],
+            ]] + $menuGroups;
+        }
 
         $menuGroupsAtivos = [];
         foreach ($menuGroups as $groupLabel => $items) {
@@ -170,9 +178,10 @@
                                 @if (\Illuminate\Support\Facades\Route::has($routeName))
                                     @php
                                         $active = request()->routeIs($match) || request()->routeIs($match.'.*') || request()->routeIs($routeName);
-                                        $precisaPermissao = in_array($routeName, ['empresa.edit', 'cidades.index', 'formas-pagamento.index'], true);
+                                        $precisaPermissao = in_array($routeName, ['empresa.edit', 'cidades.index', 'formas-pagamento.index', 'licenca.minha'], true);
+                                        $semEmpresa = $routeName === 'licenca.minha' && empty($empresaAtual);
                                     @endphp
-                                    @if (! $precisaPermissao || auth()->user()?->can('empresa.gerenciar'))
+                                    @if (! $semEmpresa && (! $precisaPermissao || auth()->user()?->can('empresa.gerenciar')))
                                         <a
                                             href="{{ route($routeName) }}"
                                             @click="sidebarOpen = false"
@@ -239,6 +248,28 @@
             </div>
         </header>
         <main class="mx-auto w-full max-w-screen-2xl p-4 sm:p-6 lg:p-8">
+            @if (in_array($licencaSituacao ?? null, ['vencendo', 'tolerancia'], true) && ! request()->routeIs('licenca.*') && ! empty($empresaAtual))
+                @php
+                    $bloqueioLicenca = app(\App\Services\LicencaService::class)->bloqueiaEm($empresaAtual);
+                @endphp
+                <div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-sm
+                    {{ $licencaSituacao === 'tolerancia'
+                        ? 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300'
+                        : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300' }}">
+                    <p>
+                        @if ($licencaSituacao === 'tolerancia')
+                            <strong>Licença do sistema vencida em {{ $empresaAtual->licenca_vence_em->format('d/m/Y') }}.</strong>
+                            O acesso será bloqueado em {{ $bloqueioLicenca->format('d/m/Y') }} se o pagamento não for feito.
+                        @else
+                            <strong>Sua licença do sistema vence em {{ $empresaAtual->licenca_vence_em->format('d/m/Y') }}.</strong>
+                            Pague pelo Pix para renovar por mais 30 dias.
+                        @endif
+                    </p>
+                    @can('empresa.gerenciar')
+                        <a href="{{ route('licenca.minha') }}" class="rounded-lg bg-white/80 px-4 py-2 font-semibold shadow-sm hover:bg-white dark:bg-white/10 dark:hover:bg-white/20">Pagar agora</a>
+                    @endcan
+                </div>
+            @endif
             @include('partials.flash')
             {{ $slot ?? '' }}
             @yield('conteudo')

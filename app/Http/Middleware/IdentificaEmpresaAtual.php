@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\LicencaService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,8 +36,21 @@ class IdentificaEmpresaAtual
                     ->withErrors(['email' => 'O acesso da sua empresa está temporariamente suspenso. Entre em contato com o suporte.']);
             }
 
+            // Licença do SaaS vencida além da tolerância: só deixa abrir a
+            // tela de pagamento da licença (e sair). Super admin não tem empresa.
+            $licenca = $empresa ? app(LicencaService::class)->situacao($empresa) : 'sem_controle';
+
+            if ($licenca === 'bloqueada' && ! $request->routeIs('licenca.*', 'logout')) {
+                if ($request->expectsJson()) {
+                    return response()->json(['message' => 'Licença do sistema vencida. Regularize o pagamento.'], 402);
+                }
+
+                return redirect()->route('licenca.minha');
+            }
+
             view()->share('empresaAtual', $empresa);
             view()->share('unidadeAtual', $user->unidade);
+            view()->share('licencaSituacao', $licenca);
         }
 
         return $next($request);

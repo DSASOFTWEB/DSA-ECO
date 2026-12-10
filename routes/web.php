@@ -330,6 +330,20 @@ Route::middleware('auth')->group(function () {
     Route::post('empresa/pix/sicredi/testar', [SicrediPixController::class, 'testar'])->middleware('throttle:6,1')->name('empresa.pix.sicredi.testar');
     Route::get('empresa/pix/sicredi/passo-a-passo', [SicrediPixController::class, 'passoAPasso'])->name('empresa.pix.sicredi.passo-a-passo');
 
+    // Licença do SaaS — tela da empresa (única liberada quando a licença está bloqueada).
+    Route::get('minha-licenca', [\App\Http\Controllers\Admin\LicencaController::class, 'minha'])->name('licenca.minha');
+    Route::post('minha-licenca/pix', [\App\Http\Controllers\Admin\LicencaController::class, 'gerarPix'])->middleware('throttle:10,1')->name('licenca.pix');
+    Route::post('minha-licenca/verificar', [\App\Http\Controllers\Admin\LicencaController::class, 'verificar'])->middleware('throttle:20,1')->name('licenca.verificar');
+
+    // Licença do SaaS — painel do super admin (equipe DSA).
+    Route::middleware('role:super_admin')->prefix('licencas')->name('licencas.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\LicencaEmpresaController::class, 'index'])->name('index');
+        Route::get('{empresa}', [\App\Http\Controllers\Admin\LicencaEmpresaController::class, 'edit'])->name('edit');
+        Route::put('{empresa}', [\App\Http\Controllers\Admin\LicencaEmpresaController::class, 'update'])->name('update');
+        Route::post('{empresa}/baixa', [\App\Http\Controllers\Admin\LicencaEmpresaController::class, 'baixaManual'])->name('baixa');
+        Route::post('{empresa}/pix', [\App\Http\Controllers\Admin\LicencaEmpresaController::class, 'gerarPix'])->name('pix');
+    });
+
     Route::get('cidades', [CidadeController::class, 'index'])->name('cidades.index');
     Route::post('cidades/sincronizar', [CidadeController::class, 'sincronizar'])->name('cidades.sincronizar');
     Route::get('cidades/autocomplete', [CidadeController::class, 'autocomplete'])->name('cidades.autocomplete');

@@ -80,7 +80,17 @@ class Empresa extends Model
         'numero_ultima_nfce_homologacao' => 'integer',
         'numero_ultima_nfse' => 'integer',
         'aliquota_iss_hospedagem' => 'decimal:4',
+        // Licença do SaaS — fora do $fillable de propósito: só o super admin
+        // altera (LicencaService usa forceFill), nunca o form da empresa.
+        'licenca_valor_mensal' => 'decimal:2',
+        'licenca_vence_em' => 'date',
+        'licenca_dias_tolerancia' => 'integer',
     ];
+
+    public function licencaFaturas(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(LicencaFatura::class);
+    }
 
     public static function regimesTributarios(): array
     {

@@ -74,9 +74,12 @@
 
         // Equipe DSA (super admin): cobrança da licença das empresas do SaaS.
         if (auth()->user()?->hasRole('super_admin')) {
-            $menuGroups = ['SaaS (DSA)' => [
+            $menuSaas = ['SaaS (DSA)' => [
                 ['licencas', 'licencas.index', 'Licenças das Empresas', 'key'],
-            ]] + $menuGroups;
+            ]];
+            // Sem empresa vinculada, as telas do parque não têm dados (e quebram):
+            // o super admin "puro" só vê o menu do SaaS.
+            $menuGroups = empty($empresaAtual) ? $menuSaas : $menuSaas + $menuGroups;
         }
 
         $menuGroupsAtivos = [];

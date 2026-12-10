@@ -192,6 +192,11 @@ class LicencaSaasTest extends TestCase
         $this->actingAs($empresaUser)->get(route('licencas.configuracoes'))->assertForbidden();
     }
 
+    public function test_super_admin_sem_empresa_vai_do_dashboard_para_as_licencas(): void
+    {
+        $this->actingAs($this->superAdmin())->get(route('dashboard'))->assertRedirect(route('licencas.index'));
+    }
+
     public function test_form_da_empresa_nao_altera_a_licenca(): void
     {
         $empresa = $this->empresaComLicenca('2026-12-31');

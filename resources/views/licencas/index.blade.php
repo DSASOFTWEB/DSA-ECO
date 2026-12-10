@@ -62,7 +62,12 @@
                                     @if($empresa->status !== 'ativo') · <span class="text-rose-500">{{ $empresa->status }}</span>@endif
                                 </p>
                             </td>
-                            <td class="px-5 py-3">{{ $empresa->licenca_valor_mensal !== null ? 'R$ '.number_format((float) $empresa->licenca_valor_mensal, 2, ',', '.') : '—' }}</td>
+                            <td class="px-5 py-3">
+                                {{ $empresa->licenca_valor_mensal !== null ? 'R$ '.number_format((float) $empresa->licenca_valor_mensal, 2, ',', '.') : '—' }}
+                                @if ($nomePlano = \App\Support\PlanosSaas::nome($empresa->plano_saas))
+                                    <span class="block text-xs text-gray-500">Plano {{ $nomePlano }}</span>
+                                @endif
+                            </td>
                             <td class="px-5 py-3">
                                 @if ($empresa->licenca_vence_em)
                                     {{ $empresa->licenca_vence_em->format('d/m/Y') }}

@@ -22,7 +22,7 @@
             <nav class="hidden items-center gap-8 text-sm font-medium text-gray-600 dark:text-gray-400 md:flex">
                 <a href="#recursos" class="hover:text-sky-600 dark:hover:text-sky-400">Recursos</a>
                 <a href="#modulos" class="hover:text-sky-600 dark:hover:text-sky-400">Módulos</a>
-                <a href="#planos" class="hover:text-sky-600 dark:hover:text-sky-400">Como funciona</a>
+                <a href="#precos" class="hover:text-sky-600 dark:hover:text-sky-400">Planos e preços</a>
             </nav>
 
             <div class="flex items-center gap-2 sm:gap-3">
@@ -53,7 +53,7 @@
                     <a href="{{ route('cadastro.create') }}" class="inline-flex items-center justify-center rounded-lg bg-sky-600 px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">Criar minha conta grátis</a>
                     <a href="{{ route('login') }}" class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-6 py-3.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-white/5">Já tenho conta</a>
                 </div>
-                <p class="mt-3 text-xs text-gray-400">14 dias grátis · sem cartão de crédito · cancele quando quiser</p>
+                <p class="mt-3 text-xs text-gray-400">{{ $diasTeste }} dias grátis · sem cartão de crédito · cancele quando quiser · <a href="#precos" class="text-sky-600 hover:underline dark:text-sky-400">planos a partir de R$ {{ number_format(\App\Support\PlanosSaas::menorValor(), 2, ',', '.') }}/mês</a></p>
 
                 <dl class="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2">
                     @foreach ([
@@ -150,10 +150,66 @@
         </div>
     </section>
 
+    {{-- Preços --}}
+    <section id="precos" class="py-20">
+        <div class="mx-auto max-w-7xl px-5 sm:px-8">
+            <div class="mx-auto max-w-2xl text-center">
+                <p class="text-sm font-semibold uppercase tracking-wide text-sky-600 dark:text-sky-400">Planos e preços</p>
+                <h2 class="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white">Comece grátis. Escolha o plano depois.</h2>
+                <p class="mt-3 text-base text-gray-500 dark:text-gray-400">Todos os planos começam com {{ $diasTeste }} dias de teste grátis, sem cartão de crédito. Pagamento mensal por Pix, sem fidelidade.</p>
+            </div>
+
+            <div class="mx-auto mt-14 grid max-w-6xl grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+                {{-- Teste grátis --}}
+                <div class="flex flex-col rounded-2xl border border-dashed border-sky-300 bg-sky-50/60 p-6 dark:border-sky-500/40 dark:bg-sky-500/5">
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Teste grátis</h3>
+                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Experimente o sistema completo antes de decidir.</p>
+                    <p class="mt-6"><span class="text-4xl font-bold tracking-tight text-gray-900 dark:text-white">R$ 0</span><span class="text-sm text-gray-500"> por {{ $diasTeste }} dias</span></p>
+                    <ul class="mt-6 flex-1 space-y-3 text-sm text-gray-600 dark:text-gray-300">
+                        @foreach (['Acesso a todos os módulos', 'Sem cartão de crédito', 'Seus dados continuam ao assinar', 'Cancele quando quiser'] as $item)
+                            <li class="flex gap-2"><svg class="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m5 13 4 4L19 7"/></svg>{{ $item }}</li>
+                        @endforeach
+                    </ul>
+                    <a href="{{ route('cadastro.create') }}" class="mt-8 inline-flex items-center justify-center rounded-lg border border-sky-600 px-4 py-3 text-sm font-semibold text-sky-700 transition hover:bg-sky-600 hover:text-white dark:text-sky-300">Começar teste grátis</a>
+                </div>
+
+                @foreach ($planos as $chave => $plano)
+                    <div class="relative flex flex-col rounded-2xl border bg-white p-6 shadow-sm dark:bg-gray-900
+                        {{ $plano['destaque'] ? 'border-sky-600 ring-2 ring-sky-600/20 dark:border-sky-500' : 'border-gray-200 dark:border-gray-800' }}">
+                        @if ($plano['destaque'])
+                            <span class="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-sky-600 px-3 py-1 text-xs font-semibold text-white">Mais escolhido</span>
+                        @endif
+                        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Plano {{ $plano['nome'] }}</h3>
+                        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ $plano['resumo'] }}</p>
+                        <p class="mt-6">
+                            @if ($plano['valor'])
+                                <span class="text-sm font-medium text-gray-500">R$</span>
+                                <span class="text-4xl font-bold tracking-tight text-gray-900 dark:text-white">{{ number_format($plano['valor'], 2, ',', '.') }}</span>
+                                <span class="text-sm text-gray-500">/mês</span>
+                            @else
+                                <span class="inline-block py-1 text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Preço a consultar</span>
+                            @endif
+                        </p>
+                        <ul class="mt-6 flex-1 space-y-3 text-sm text-gray-600 dark:text-gray-300">
+                            @foreach ($plano['inclui'] as $item)
+                                <li class="flex gap-2"><svg class="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m5 13 4 4L19 7"/></svg>{{ $item }}</li>
+                            @endforeach
+                        </ul>
+                        <a href="{{ route('cadastro.create', ['plano' => $chave]) }}"
+                           class="mt-8 inline-flex items-center justify-center rounded-lg px-4 py-3 text-sm font-semibold transition
+                           {{ $plano['destaque'] ? 'bg-sky-600 text-white shadow-sm hover:bg-sky-700' : 'border border-gray-300 text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-white/5' }}">
+                            Testar grátis o {{ $plano['nome'] }}
+                        </a>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </section>
+
     {{-- CTA final --}}
     <section id="planos" class="mx-auto max-w-5xl px-5 py-20 text-center sm:px-8">
         <h2 class="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">Pronto para simplificar a gestão do seu parque?</h2>
-        <p class="mx-auto mt-3 max-w-xl text-base text-gray-500 dark:text-gray-400">Crie a conta da sua empresa agora e comece a usar hoje mesmo — 14 dias grátis, sem compromisso.</p>
+        <p class="mx-auto mt-3 max-w-xl text-base text-gray-500 dark:text-gray-400">Crie a conta da sua empresa agora e comece a usar hoje mesmo — {{ $diasTeste }} dias grátis, sem compromisso.</p>
         <div class="mt-8">
             <a href="{{ route('cadastro.create') }}" class="inline-flex items-center justify-center rounded-lg bg-sky-600 px-8 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">Criar minha conta grátis</a>
         </div>

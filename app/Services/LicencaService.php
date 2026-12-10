@@ -7,6 +7,7 @@ use App\Models\Empresa;
 use App\Models\LicencaFatura;
 use App\Models\PlataformaConfiguracao;
 use App\Services\Integrations\MercadoPagoService;
+use App\Support\PlanosSaas;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -74,15 +75,18 @@ class LicencaService
      * Empresa recém-cadastrada: já nasce sob controle do super admin, com a
      * licença vencendo no fim do teste grátis e a mensalidade padrão.
      */
-    public function iniciarTeste(Empresa $empresa): Empresa
+    public function iniciarTeste(Empresa $empresa, ?string $plano = null): Empresa
     {
         $padroes = $this->padroesNovoCadastro();
         $fimTeste = now()->startOfDay()->addDays($padroes['dias_teste']);
 
         $empresa->forceFill([
+            // Plano escolhido no site define a mensalidade; sem plano, vale o padrão.
+            'plano_saas' => PlanosSaas::existe($plano) ? $plano : $empresa->plano_saas,
             'trial_termina_em' => $fimTeste->toDateString(),
             'licenca_vence_em' => $fimTeste->toDateString(),
-            'licenca_valor_mensal' => $padroes['valor'],
+            // Plano "a consultar" (valor nulo) fica sem mensalidade até o super admin definir.
+            'licenca_valor_mensal' => PlanosSaas::existe($plano) ? PlanosSaas::valor($plano) : $padroes['valor'],
             'licenca_dias_tolerancia' => $padroes['tolerancia'],
         ])->save();
 

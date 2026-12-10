@@ -229,6 +229,36 @@ class LicencaSaasTest extends TestCase
         $this->assertSame('bloqueada', app(LicencaService::class)->situacao($empresa->fresh()));
     }
 
+    public function test_site_mostra_planos_e_cadastro_pelo_plano_define_a_mensalidade(): void
+    {
+        Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
+
+        $this->get(route('home'))->assertOk()
+            ->assertSee('Teste grátis')
+            ->assertSee('Plano Prata')->assertSee('49,99')
+            ->assertSee('Plano Bronze')->assertSee('64,99')
+            ->assertSee('Plano Ouro')->assertSee('Preço a consultar')->assertDontSee('109,99');
+
+        $this->get(route('cadastro.create', ['plano' => 'ouro']))->assertOk()->assertSee('value="ouro"', false);
+        \App\Models\PlataformaConfiguracao::definir('licenca.valor_padrao', '79.90');
+
+        $this->post(route('cadastro.store'), [
+            'plano' => 'ouro',
+            'empresa_nome' => 'Parque Ouro',
+            'unidade_nome' => 'Matriz',
+            'admin_nome' => 'Dona',
+            'admin_email' => 'dona@parqueouro.com.br',
+            'admin_password' => 'SenhaForte#2026',
+            'admin_password_confirmation' => 'SenhaForte#2026',
+        ])->assertRedirect(route('dashboard'));
+
+        $empresa = Empresa::where('nome', 'Parque Ouro')->firstOrFail();
+        // Ouro é "a consultar": entra no teste sem mensalidade, mesmo com padrão configurado.
+        $this->assertSame('ouro', $empresa->plano_saas);
+        $this->assertNull($empresa->licenca_valor_mensal);
+        $this->assertSame('2026-12-24', $empresa->licenca_vence_em->toDateString());
+    }
+
     public function test_super_admin_salva_padroes_de_novos_cadastros(): void
     {
         $this->actingAs($this->superAdmin())->put(route('licencas.padroes.salvar'), [

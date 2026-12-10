@@ -9,6 +9,7 @@ use App\Models\Unidade;
 use App\Models\User;
 use App\Services\Integrations\CnpjConsultaService;
 use App\Services\LicencaService;
+use App\Support\PlanosSaas;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -25,9 +26,15 @@ use Illuminate\Support\Facades\Hash;
  */
 class CadastroEmpresaController extends Controller
 {
-    public function create(): View
+    public function create(Request $request, LicencaService $licencas): View
     {
-        return view('publico.cadastro');
+        $plano = $request->query('plano');
+
+        return view('publico.cadastro', [
+            'planos' => PlanosSaas::todos(),
+            'planoEscolhido' => PlanosSaas::existe($plano) ? $plano : 'bronze',
+            'diasTeste' => $licencas->padroesNovoCadastro()['dias_teste'],
+        ]);
     }
 
     public function consultarCnpj(Request $request, CnpjConsultaService $cnpj): JsonResponse
@@ -58,7 +65,7 @@ class CadastroEmpresaController extends Controller
             ]);
 
             // Já nasce sob controle do super admin: teste grátis + licença.
-            app(LicencaService::class)->iniciarTeste($empresa);
+            app(LicencaService::class)->iniciarTeste($empresa, $dados['plano'] ?? null);
 
             $unidade = Unidade::create([
                 'empresa_id' => $empresa->id,

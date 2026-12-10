@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\LicencaService;
+use App\Support\PlanosSaas;
 use Illuminate\Contracts\View\View;
 
 /**
@@ -11,8 +13,11 @@ use Illuminate\Contracts\View\View;
  */
 class PaginaInicialController extends Controller
 {
-    public function __invoke(): View
+    public function __invoke(LicencaService $licencas): View
     {
-        return view('publico.landing');
+        return view('publico.landing', [
+            'planos' => PlanosSaas::todos(),
+            'diasTeste' => $licencas->padroesNovoCadastro()['dias_teste'],
+        ]);
     }
 }

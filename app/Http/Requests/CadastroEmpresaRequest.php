@@ -15,6 +15,7 @@ class CadastroEmpresaRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'plano' => ['nullable', 'in:'.implode(',', array_keys(\App\Support\PlanosSaas::todos()))],
             'empresa_nome' => ['required', 'string', 'max:255'],
             'empresa_cnpj' => ['nullable', 'string', 'max:18', 'unique:empresas,cnpj'],
             'empresa_telefone' => ['nullable', 'string', 'max:20'],

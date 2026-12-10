@@ -26,7 +26,7 @@
                 <div class="mb-8">
                     <p class="mb-2 text-sm font-medium text-sky-600 dark:text-sky-400">SaaS para parques aquáticos</p>
                     <h1 class="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">Crie a conta do seu parque</h1>
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">14 dias grátis, sem cartão de crédito. Leva menos de 2 minutos.</p>
+                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ $diasTeste }} dias grátis, sem cartão de crédito. Leva menos de 2 minutos.</p>
                 </div>
 
                 @include('partials.flash')
@@ -35,6 +35,22 @@
                     @csrf
 
                     <div>
+                        <h2 class="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-400">Plano (após o teste grátis)</h2>
+                        <div class="grid grid-cols-3 gap-2">
+                            @foreach ($planos as $chave => $p)
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="plano" value="{{ $chave }}" class="peer sr-only" @checked(old('plano', $planoEscolhido) === $chave)>
+                                    <span class="block rounded-xl border border-gray-300 p-3 text-center transition hover:border-sky-400 peer-checked:border-sky-600 peer-checked:bg-sky-50 peer-checked:ring-2 peer-checked:ring-sky-600/30 dark:border-gray-700 dark:peer-checked:bg-sky-500/10">
+                                        <span class="block text-sm font-semibold text-gray-900 dark:text-white">{{ $p['nome'] }}</span>
+                                        <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $p['valor'] ? 'R$ '.number_format($p['valor'], 2, ',', '.').'/mês' : 'Preço a consultar' }}</span>
+                                    </span>
+                                </label>
+                            @endforeach
+                        </div>
+                        <p class="mt-1.5 text-xs text-gray-400">Você só paga depois dos {{ $diasTeste }} dias grátis. <a href="{{ route('home') }}#precos" class="text-sky-600 hover:underline dark:text-sky-400">Comparar planos</a></p>
+                    </div>
+
+                    <div class="border-t border-gray-100 pt-5 dark:border-gray-800">
                         <h2 class="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-400">Seu parque</h2>
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div class="sm:col-span-2"><x-input label="Nome do parque" name="empresa_nome" id="cadastro-empresa-nome" :value="old('empresa_nome')" required autofocus placeholder="Ex: Parque Aquático Praia Azul" /></div>
